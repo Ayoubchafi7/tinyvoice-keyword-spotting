@@ -1,0 +1,180 @@
+# TinyVoice Keyword Spotting
+
+A small keyword-spotting project: recognise six spoken English commands
+from one-second audio clips, with a model small enough for embedded
+hardware. No microphone or board is needed to build and test it — the
+whole pipeline runs on a normal computer first.
+
+The six commands are:
+
+```text
+on   off   up   down   stop   go
+```
+
+These are words a small device could react to, for example switching
+something on or off, moving it up or down, or stopping it.
+
+## Goal
+
+- Understand the audio data before training anything
+- Turn each clip into MFCC features (a compact description of how the
+  sound is distributed over frequencies over time)
+- Train a small convolutional neural network (CNN) on those features
+- Convert the model to TensorFlow Lite with int8 quantisation, so it
+  could later run on a microcontroller
+- Re-implement the MFCC feature extraction in C and check that it
+  matches the Python version
+- Provide a small demo that classifies a `.wav` file
+
+## Architecture
+
+```text
+.wav clip (1 s, 16 kHz)
+      |
+      v
+MFCC features            src/features.py   (planned)
+      |
+      v
+small CNN                src/train.py      (planned)
+      |
+      v
+TensorFlow Lite, int8    src/convert.py    (planned)
+      |
+      v
+C MFCC + demo            c/ , src/demo.py  (planned)
+```
+
+The first step, which is implemented now, is the data foundation:
+
+```text
+data/speech_commands/<command>/*.wav
+      |
+      v
+src/dataset.py  ->  clip counts, train/validation/test split,
+                    sample rate and clip length check
+```
+
+Each step is a separate module with one job, so every part can be
+tested on its own.
+
+## Project structure
+
+```text
+tinyvoice-keyword-spotting/
+├── README.md
+├── LICENSE
+├── requirements.txt
+├── .gitignore
+├── data/                  downloaded dataset (not in git)
+├── docs/
+│   └── images/
+├── src/
+│   ├── __init__.py
+│   └── dataset.py         load, count and inspect the dataset
+└── tests/
+    └── test_dataset.py
+```
+
+## Dataset
+
+This project uses the **Google Speech Commands Dataset, version 0.02**:
+105,829 one-second `.wav` clips (16 kHz, mono) of 35 spoken English
+words, recorded by many different speakers. Only the six commands
+`on`, `off`, `up`, `down`, `stop` and `go` are used here.
+
+- Source: <http://download.tensorflow.org/data/speech_commands_v0.02.tar.gz>
+- Description: Pete Warden, "Speech Commands: A Dataset for
+  Limited-Vocabulary Speech Recognition", 2018,
+  <https://arxiv.org/abs/1804.03209>
+- Licence: Creative Commons Attribution 4.0 International (CC BY 4.0),
+  <https://creativecommons.org/licenses/by/4.0/>
+
+The dataset itself is not stored in this repository. Download and
+extract it into `data/speech_commands/`:
+
+```bash
+mkdir -p data/speech_commands
+curl -L http://download.tensorflow.org/data/speech_commands_v0.02.tar.gz \
+  | tar xz -C data/speech_commands
+```
+
+The extracted folder contains one subfolder per word plus
+`validation_list.txt` and `testing_list.txt`. Those two lists define
+the validation and test clips; every other clip is training data. The
+split is made by speaker, so the same person does not appear in two
+sets — that keeps the test result honest.
+
+## Usage
+
+Count the clips for the six commands and check the first clip of each
+command (sample rate, channels, length). This step only uses the
+Python standard library:
+
+```bash
+python3 -m src.dataset
+# or with an explicit dataset folder:
+python3 -m src.dataset --data-dir data/speech_commands
+```
+
+## Example output
+
+```text
+$ python3 -m src.dataset
+Dataset folder: data/speech_commands
+Commands: on, off, up, down, stop, go
+
+command      clips   train   valid    test
+------------------------------------------
+on            3845    3086     363     396
+off           3745    2970     373     402
+up            3723    2948     350     425
+down          3917    3134     377     406
+stop          3872    3111     350     411
+go            3880    3106     372     402
+------------------------------------------
+total        22982   18355    2185    2442
+```
+
+So the six commands give 22,982 clips: 18,355 for training, 2,185 for
+validation and 2,442 for testing. All clips are 16 kHz mono; most are
+one second long, a few are shorter and will be padded later.
+
+![Example output](docs/images/example_output.png)
+
+## Run tests
+
+The tests build a tiny fake dataset in a temporary folder, so they do
+not need the real download:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+## What I learned
+
+- Checking the data first (counts per class, split sizes, sample rate)
+  prevents training on a broken or unbalanced dataset
+- A speaker-based train/validation/test split matters: if the same
+  voice were in training and test data, the accuracy would look
+  better than it really is
+- Keeping the label order fixed in one list (`COMMANDS`) avoids
+  confusion between the data code and the model output later
+
+## Next steps
+
+- MFCC feature extraction in Python (`src/features.py`)
+- Train a small CNN and measure accuracy on the test set
+- Convert to TensorFlow Lite with int8 quantisation and compare size
+  and accuracy
+- MFCC in C, checked against the Python version
+- Demo script that classifies a single `.wav` file
+
+## Licence
+
+Code: MIT, see [LICENSE](LICENSE).
+Dataset: Google Speech Commands v0.02, CC BY 4.0 (see above).
+
+## Author
+
+Ayoub Chafi — Applied Artificial Intelligence, specialisation
+KI & Embedded Systems, FH Westküste

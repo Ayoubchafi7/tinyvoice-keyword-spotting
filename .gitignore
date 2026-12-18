@@ -1,0 +1,19 @@
+# Downloaded dataset (about 2.3 GB) - see README.md for the download
+data/
+
+# Trained models and converted model files
+models/
+*.tflite
+*.h5
+*.keras
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editors and operating system
+.vscode/
+.idea/
+.DS_Store

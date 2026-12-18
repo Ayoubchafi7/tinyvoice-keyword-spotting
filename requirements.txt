@@ -1,0 +1,6 @@
+# Step 1 (dataset inspection in src/dataset.py) only uses the
+# Python standard library, so nothing has to be installed for it.
+#
+# The packages below are for the next steps of the project
+# (MFCC features and training a small neural network).
+numpy>=1.26
