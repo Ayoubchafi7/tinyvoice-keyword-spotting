@@ -141,6 +141,27 @@ one second long, a few are shorter and will be padded later.
 
 ![Example output](docs/images/example_output.png)
 
+## Understanding the audio
+
+Before training, `src/visualize.py` draws two pictures from the first
+clip of each command. The waveform shows amplitude over time: when the
+word is spoken inside the one-second clip and how loud it is.
+
+![Waveform](docs/images/waveform.png)
+
+The spectrogram shows frequency over time, colour is loudness. Each
+word has its own pattern, for example the hiss of the "s" in "stop" at
+high frequencies. The spectrogram is computed by hand with numpy
+(25 ms frames, 10 ms hop, Hann window, Fourier transform), because the
+same framing is needed later for the MFCC features. Matplotlib only
+draws the pictures.
+
+![Spectrogram](docs/images/spectrogram.png)
+
+```bash
+python3 -m src.visualize
+```
+
 ## Run tests
 
 The tests build a tiny fake dataset in a temporary folder, so they do
