@@ -175,6 +175,28 @@ hand with numpy, so the same steps can later be written in C.
 
 ![MFCC](docs/images/mfcc.png)
 
+## First model
+
+`src/train.py` trains a small CNN on the MFCC features, written with
+numpy only so every step stays explainable. The network has 152,966
+parameters. Training uses time shifting and dropout, so the model does
+not memorise exact clip positions.
+
+Result, measured once on the held-out test set at the end:
+
+- **Test accuracy: 90.25 %** (2,204 of 2,442 clips correct)
+- Validation accuracy: 91.90 %
+
+The most common errors are "go" confused with "down" and back, and
+"off" sometimes heard as "up". Analysing these confusions is the next
+step.
+
+![Training](docs/images/training.png)
+
+```bash
+python3 -m src.train
+```
+
 ## Run tests
 
 The tests build a tiny fake dataset in a temporary folder, so they do
