@@ -218,10 +218,11 @@ python3 -m unittest discover -s tests -v
 
 ## Next steps
 
-- MFCC feature extraction in Python (`src/features.py`)
-- Train a small CNN and measure accuracy on the test set
+- Confusion matrix analysis: which commands are mixed up, and why
+- Shrink the model and compare size and accuracy
 - Convert to TensorFlow Lite with int8 quantisation and compare size
   and accuracy
+- Test robustness against background noise
 - MFCC in C, checked against the Python version
 - Demo script that classifies a single `.wav` file
 
