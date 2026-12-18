@@ -162,6 +162,19 @@ draws the pictures.
 python3 -m src.visualize
 ```
 
+## MFCC features
+
+`src/features.py` turns each one-second clip into MFCC features, the
+numbers the model will learn from. The clip is cut into 98 frames
+(25 ms long, a new frame every 10 ms). For each frame, a Mel filterbank
+summarises the spectrum the way human hearing does, and a cosine
+transform keeps the 13 most important coefficients. One clip becomes a
+table of 98 x 13 numbers: small enough for a microcontroller, but with
+enough information to recognise the word. Everything is computed by
+hand with numpy, so the same steps can later be written in C.
+
+![MFCC](docs/images/mfcc.png)
+
 ## Run tests
 
 The tests build a tiny fake dataset in a temporary folder, so they do
