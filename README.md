@@ -16,14 +16,32 @@ on   off   up   down   stop   go
 These are words a small device could react to, for example switching
 something on or off, moving it up or down, or stopping it.
 
+## Results
+
+| Result | Value |
+|---|---|
+| First CNN, test accuracy | **90.25 %** (2,204 / 2,442 clips) |
+| Small CNN, test accuracy | 86.16 % (38,470 parameters) |
+| Int8, first model | 149.9 KB, **90.25 %** (no accuracy loss) |
+| Int8, small model | **37.8 KB**, 86.04 % |
+| Noise limit | 66.83 % at 20 dB SNR (clean: 90.25 %) |
+| MFCC in C vs Python | largest difference 5.0e-11 |
+| Demo | classifies a `.wav` file with probabilities |
+| Tests | Python + C tests in GitHub Actions (badge above) |
+
+Everything is computed by hand with numpy and C99, so each step stays
+explainable: dataset check, waveform/spectrogram, MFCC, CNN, confusion
+matrix, smaller model, int8 quantisation, noise test, MFCC in C and a
+demo. Honest limits are listed at the end.
+
 ## Goal
 
 - Understand the audio data before training anything
 - Turn each clip into MFCC features (a compact description of how the
   sound is distributed over frequencies over time)
 - Train a small convolutional neural network (CNN) on those features
-- Convert the model to TensorFlow Lite with int8 quantisation, so it
-  could later run on a microcontroller
+- Quantise the model to int8 by hand, so it could later run on a
+  microcontroller (principle shown with numpy, no TensorFlow Lite file)
 - Re-implement the MFCC feature extraction in C and check that it
   matches the Python version
 - Provide a small demo that classifies a `.wav` file
@@ -34,30 +52,21 @@ something on or off, moving it up or down, or stopping it.
 .wav clip (1 s, 16 kHz)
       |
       v
-MFCC features            src/features.py   (planned)
+MFCC features 98 x 13    src/features.py  /  c/mfcc.c
       |
       v
-small CNN                src/train.py      (planned)
+small CNN                src/train.py
       |
-      v
-TensorFlow Lite, int8    src/convert.py    (planned)
-      |
-      v
-C MFCC + demo            c/ , src/demo.py  (planned)
-```
-
-The first step, which is implemented now, is the data foundation:
-
-```text
-data/speech_commands/<command>/*.wav
-      |
-      v
-src/dataset.py  ->  clip counts, train/validation/test split,
-                    sample rate and clip length check
+      +--> evaluation    src/evaluate.py   (confusion matrix)
+      +--> smaller model src/shrink_model.py
+      +--> int8          src/quantize.py
+      +--> noise test    src/noise_test.py
+      +--> demo          src/demo.py
 ```
 
 Each step is a separate module with one job, so every part can be
-tested on its own.
+tested on its own. `src/dataset.py` checks the data foundation first:
+clip counts, train/validation/test split, sample rate and clip length.
 
 ## Project structure
 
@@ -66,15 +75,23 @@ tinyvoice-keyword-spotting/
 ├── README.md
 ├── LICENSE
 ├── requirements.txt
-├── .gitignore
-├── data/                  downloaded dataset (not in git)
-├── docs/
-│   └── images/
+├── .github/workflows/tests.yml   CI: Python + C tests
+├── c/                            MFCC in C99 (mfcc.c/.h, demo, tests)
+├── data/                         downloaded dataset (not in git)
+├── docs/images/                  waveform, MFCC, results, demo images
+├── models/                       trained models (not in git)
 ├── src/
-│   ├── __init__.py
-│   └── dataset.py         load, count and inspect the dataset
-└── tests/
-    └── test_dataset.py
+│   ├── dataset.py                load, count and inspect the dataset
+│   ├── visualize.py              waveform and spectrogram
+│   ├── features.py               MFCC features in Python
+│   ├── train.py                  first small CNN
+│   ├── evaluate.py               confusion matrix
+│   ├── shrink_model.py           smaller model comparison
+│   ├── quantize.py               int8 quantisation
+│   ├── noise_test.py             noise robustness
+│   ├── compare_c_python.py       C MFCC checked against Python
+│   └── demo.py                   classify one .wav file
+└── tests/                        Python unit tests (synthetic data)
 ```
 
 ## Dataset
@@ -190,8 +207,7 @@ Result, measured once on the held-out test set at the end:
 - Validation accuracy: 91.90 %
 
 The most common errors are "go" confused with "down" and back, and
-"off" sometimes heard as "up". Analysing these confusions is the next
-step.
+"off" sometimes heard as "up".
 
 ![Training](docs/images/training.png)
 
@@ -234,7 +250,7 @@ fair.
 
 The small model is 74.8 % smaller but loses 4.09 percentage points of
 accuracy. That is the real trade-off on a microcontroller: smaller
-against more accurate. Int8 quantisation is the next step.
+against more accurate.
 
 ![Model size](docs/images/model_size.png)
 
@@ -355,12 +371,15 @@ trained model.
 
 ## Run tests
 
-The tests build a tiny fake dataset in a temporary folder, so they do
-not need the real download:
+The tests build small synthetic data themselves, so they do not need
+the dataset download or a trained model:
 
 ```bash
 python3 -m unittest discover -s tests -v
+make -C c test
 ```
+
+GitHub Actions runs both on every push and pull request.
 
 ## What I learned
 
@@ -370,11 +389,43 @@ python3 -m unittest discover -s tests -v
   voice were in training and test data, the accuracy would look
   better than it really is
 - Keeping the label order fixed in one list (`COMMANDS`) avoids
-  confusion between the data code and the model output later
+  confusion between the data code and the model output
+- Audio becomes numbers in steps: waveform, spectrogram, then MFCCs
+  (98 x 13 numbers per clip) that a small model can learn from
+- A confusion matrix shows exactly which words are mixed up
+  (go/down, off/up), not only one accuracy number
+- Smaller is a trade-off: half-width layers made the model 74.8 %
+  smaller but cost 4.09 percentage points of accuracy
+- Int8 quantisation can shrink a model about 4x almost for free:
+  90.25 % before and after for the first model
+- A model trained only on clean clips fails fast in noise
+  (66.83 % already at 20 dB SNR); measuring that limit honestly
+  matters more than hiding it
+- The same MFCC steps in C (own FFT, no `malloc`) match Python to
+  5.0e-11, which is how firmware code can be trusted
+
+## Limitations
+
+- No microphone and no real board: the demo classifies `.wav` files,
+  and everything runs on a normal computer first
+- Noise robustness is weak because training used clean clips only;
+  the noise test uses synthetic white noise, not real recordings
+- Int8 is the quantisation principle computed with numpy, not a
+  TensorFlow Lite file, and inference still runs in float after
+  dequantising
+- The C MFCC still uses `double` and reads text numbers instead of
+  `.wav`; `float` and a real audio input are the next hardware steps
+- The trained model and dataset are not in this repository; train
+  first with `python3 -m src.train` before using the demo
+- Only six English commands, one second each; other words, longer
+  speech and unknown-word rejection are not covered
 
 ## Next steps
 
 - Train with noise augmentation so the model learns background noise
+- Real background-noise recordings instead of synthetic white noise
+- `float` C version and, later, a real microcontroller board
+- Unknown-word / silence class so the device can say "not a command"
 
 ## Licence
 
