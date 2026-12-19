@@ -240,6 +240,54 @@ against more accurate. Int8 quantisation is the next step.
 python3 -m src.shrink_model
 ```
 
+## Int8 quantisation
+
+`src/quantize.py` stores every weight as an int8 number (-127 to 127,
+1 byte instead of 4) with one scale per channel, so small channels are
+not destroyed. This is the quantisation principle computed by hand with
+numpy, not a TensorFlow Lite file; inference here still runs in float
+after dequantising.
+
+| Model | float32 size | float32 test | int8 size | int8 test |
+|---|---|---|---|---|
+| First model | 597.5 KB | 90.25 % | 149.9 KB | 90.25 % |
+| Small model | 150.3 KB | 86.16 % | 37.8 KB | 86.04 % |
+
+The first model loses nothing through int8, the small model only 0.12
+percentage points. Both become about 4x smaller. Small model plus int8
+is only 37.8 KB, which fits well on a microcontroller.
+
+![Quantization](docs/images/quantization.png)
+
+```bash
+python3 -m src.quantize
+```
+
+## Noise robustness
+
+`src/noise_test.py` mixes synthetic white noise into the test clips at
+exact SNR levels and measures accuracy. Our dataset copy has no real
+background-noise folder, so white noise is used and labelled as such.
+
+| Noise | Test accuracy |
+|---|---|
+| clean | 90.25 % |
+| 20 dB, quiet noise | 66.83 % |
+| 10 dB | 47.75 % |
+| 5 dB | 35.54 % |
+| 0 dB, noise as loud as speech | 25.92 % |
+| -5 dB, noise louder | 19.94 % |
+
+The drop is steep because training only saw clean clips and the noise
+also fills the pauses. This is an honest limit of the model; training
+with noise augmentation is the next step.
+
+![Noise robustness](docs/images/noise_robustness.png)
+
+```bash
+python3 -m src.noise_test
+```
+
 ## Run tests
 
 The tests build a tiny fake dataset in a temporary folder, so they do
@@ -261,9 +309,7 @@ python3 -m unittest discover -s tests -v
 
 ## Next steps
 
-- Convert to TensorFlow Lite with int8 quantisation and compare size
-  and accuracy
-- Test robustness against background noise
+- Train with noise augmentation so the model learns background noise
 - MFCC in C, checked against the Python version
 - Demo script that classifies a single `.wav` file
 
