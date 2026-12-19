@@ -1,5 +1,7 @@
 # TinyVoice Keyword Spotting
 
+[![Tests](https://github.com/Ayoubchafi7/tinyvoice-keyword-spotting/actions/workflows/tests.yml/badge.svg)](https://github.com/Ayoubchafi7/tinyvoice-keyword-spotting/actions/workflows/tests.yml)
+
 A small keyword-spotting project: recognise six spoken English commands
 from one-second audio clips, with a model small enough for embedded
 hardware. No microphone or board is needed to build and test it — the
@@ -317,6 +319,40 @@ is the next step for real hardware.
 python3 -m src.compare_c_python
 ```
 
+## Demo
+
+`src/demo.py` classifies a single `.wav` file and prints the predicted
+command with probabilities for all six words. The trained model is not
+in this repository, so train it first with `python3 -m src.train`.
+
+```bash
+python3 -m src.demo path/to/clip.wav
+```
+
+```text
+Predicted command: "stop" (98.2 % confident)
+Probabilities:
+  stop    98.2 %
+  off      1.1 %
+  down     0.5 %
+  go       0.1 %
+  up       0.1 %
+  on       0.0 %
+```
+
+![Demo output](docs/images/demo_output.png)
+
+Short clips are padded with silence to one second, long clips are
+centre-cropped; the demo prints a note when it does this. File only,
+no microphone.
+
+## Continuous integration
+
+GitHub Actions runs all Python tests and the C tests on every push and
+pull request (`.github/workflows/tests.yml`). The tests build small
+synthetic data themselves, so they need no dataset download and no
+trained model.
+
 ## Run tests
 
 The tests build a tiny fake dataset in a temporary folder, so they do
@@ -339,7 +375,6 @@ python3 -m unittest discover -s tests -v
 ## Next steps
 
 - Train with noise augmentation so the model learns background noise
-- Demo script that classifies a single `.wav` file
 
 ## Licence
 
