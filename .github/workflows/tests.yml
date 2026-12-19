@@ -1,0 +1,45 @@
+# Continuous integration: run all tests on every push and pull
+# request, so a broken change is visible immediately (green tick =
+# everything works, red cross = something broke).
+#
+# The tests need neither the dataset nor a trained model: they build
+# small synthetic data themselves. That keeps CI fast and avoids
+# downloading about 2.3 GB of audio for every run.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python-tests:
+    name: Python tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Python tests
+        run: python -m unittest discover -s tests -v
+
+  c-tests:
+    name: C tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      # The C tests are plain C99 with only the math library, so the
+      # compiler that is already on the runner is enough.
+      - name: Build and run C tests
+        run: make -C c test
