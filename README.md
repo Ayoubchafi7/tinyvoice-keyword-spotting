@@ -288,6 +288,35 @@ with noise augmentation is the next step.
 python3 -m src.noise_test
 ```
 
+## MFCC in C
+
+A microcontroller has no Python, so `c/mfcc.c` implements the same MFCC
+steps in C99, like firmware: 25 ms frames, 10 ms hop, pre-emphasis,
+Hann window, a hand-written 512-point FFT, 40 Mel filters, log with an
+80 dB floor and a DCT with 13 coefficients. Fixed buffers, no `malloc`
+in the core.
+
+```bash
+make -C c
+make -C c test
+```
+
+## C checked against Python
+
+`src/compare_c_python.py` feeds the same "on" clip to both versions and
+compares all 98 x 13 values. The largest difference is 5.0e-11, the
+mean difference 2.5e-11, against a value range of 87.3. Practically
+identical, only rounding. So the C code computes the same features as
+Python and is ready for a microcontroller. Honest limit: the C version
+still uses `double` and reads text numbers instead of `.wav`; `float`
+is the next step for real hardware.
+
+![C vs Python](docs/images/c_vs_python.png)
+
+```bash
+python3 -m src.compare_c_python
+```
+
 ## Run tests
 
 The tests build a tiny fake dataset in a temporary folder, so they do
@@ -310,7 +339,6 @@ python3 -m unittest discover -s tests -v
 ## Next steps
 
 - Train with noise augmentation so the model learns background noise
-- MFCC in C, checked against the Python version
 - Demo script that classifies a single `.wav` file
 
 ## Licence
