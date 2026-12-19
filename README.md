@@ -197,6 +197,49 @@ step.
 python3 -m src.train
 ```
 
+## Confusion matrix
+
+`src/evaluate.py` loads the trained model and checks it on the test
+clips. The confusion matrix shows not only how often the model is
+right, but exactly which commands it mixes up. The diagonal is correct,
+everything else is a concrete error.
+
+- stop is easiest: 95.62 % correct
+- go is hardest: 86.32 % correct
+- Most common errors: go heard as down (33 clips), down as go (31),
+  off as up (25)
+
+"Go" and "down" share a strong "o" sound and are short. "Stop" is
+longer and its "s" and "t" are very distinctive.
+
+![Confusion matrix](docs/images/confusion_matrix.png)
+
+```bash
+python3 -m src.evaluate
+```
+
+## Smaller model
+
+`src/shrink_model.py` trains a smaller version: every layer half as
+wide (8/16 filters instead of 16/32, 32 instead of 64 dense units).
+Same data, same MFCCs, same settings, same seed, so the comparison is
+fair.
+
+| Model | Parameters | Size (float32) | Validation | Test |
+|---|---|---|---|---|
+| First model | 152,966 | 597.5 KB | 91.90 % | 90.25 % |
+| Small model | 38,470 | 150.3 KB | 88.38 % | 86.16 % |
+
+The small model is 74.8 % smaller but loses 4.09 percentage points of
+accuracy. That is the real trade-off on a microcontroller: smaller
+against more accurate. Int8 quantisation is the next step.
+
+![Model size](docs/images/model_size.png)
+
+```bash
+python3 -m src.shrink_model
+```
+
 ## Run tests
 
 The tests build a tiny fake dataset in a temporary folder, so they do
@@ -218,8 +261,6 @@ python3 -m unittest discover -s tests -v
 
 ## Next steps
 
-- Confusion matrix analysis: which commands are mixed up, and why
-- Shrink the model and compare size and accuracy
 - Convert to TensorFlow Lite with int8 quantisation and compare size
   and accuracy
 - Test robustness against background noise

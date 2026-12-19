@@ -392,7 +392,13 @@ class SmallCNN:
         input_shape: tuple[int, int, int] = (98, 13, 1),
         num_classes: int = len(COMMANDS),
         seed: int = SEED,
+        conv1_filters: int = 16,
+        conv2_filters: int = 32,
+        dense_units: int = 64,
     ) -> None:
+        # The three sizes are options so a smaller variant (step 6)
+        # can reuse exactly the same code with fewer filters/units.
+        # The defaults are the first model from step 4.
         rng = np.random.default_rng(seed)
         height, width, channels = input_shape
 
@@ -406,18 +412,25 @@ class SmallCNN:
         # Size after the two pooling steps, for the dense layer.
         pooled_h = (height // 2) // 2
         pooled_w = (width // 2) // 2
-        flattened = pooled_h * pooled_w * 32
+        flattened = pooled_h * pooled_w * conv2_filters
 
         self.input_shape = input_shape
         self.num_classes = num_classes
+        self.conv1_filters = conv1_filters
+        self.conv2_filters = conv2_filters
+        self.dense_units = dense_units
         self.params: dict[str, np.ndarray] = {
-            "conv1_w": he_weights((5, 5, channels, 16), 5 * 5 * channels),
-            "conv1_b": np.zeros(16, dtype=np.float32),
-            "conv2_w": he_weights((3, 3, 16, 32), 3 * 3 * 16),
-            "conv2_b": np.zeros(32, dtype=np.float32),
-            "dense1_w": he_weights((flattened, 64), flattened),
-            "dense1_b": np.zeros(64, dtype=np.float32),
-            "dense2_w": he_weights((64, num_classes), 64),
+            "conv1_w": he_weights(
+                (5, 5, channels, conv1_filters), 5 * 5 * channels
+            ),
+            "conv1_b": np.zeros(conv1_filters, dtype=np.float32),
+            "conv2_w": he_weights(
+                (3, 3, conv1_filters, conv2_filters), 3 * 3 * conv1_filters
+            ),
+            "conv2_b": np.zeros(conv2_filters, dtype=np.float32),
+            "dense1_w": he_weights((flattened, dense_units), flattened),
+            "dense1_b": np.zeros(dense_units, dtype=np.float32),
+            "dense2_w": he_weights((dense_units, num_classes), dense_units),
             "dense2_b": np.zeros(num_classes, dtype=np.float32),
         }
         self._cache: dict = {}
@@ -602,6 +615,9 @@ def train_model(
     batch_size: int = BATCH_SIZE,
     learning_rate: float = LEARNING_RATE,
     seed: int = SEED,
+    conv1_filters: int = 16,
+    conv2_filters: int = 32,
+    dense_units: int = 64,
 ) -> tuple[SmallCNN, dict[str, list[float]]]:
     """Train the CNN and keep the epoch with the best validation score.
 
@@ -612,7 +628,11 @@ def train_model(
     """
     rng = np.random.default_rng(seed)
     model = SmallCNN(
-        input_shape=train_inputs.shape[1:], seed=seed
+        input_shape=train_inputs.shape[1:],
+        seed=seed,
+        conv1_filters=conv1_filters,
+        conv2_filters=conv2_filters,
+        dense_units=dense_units,
     )
     optimiser = Adam(model.params, learning_rate)
     history: dict[str, list[float]] = {
@@ -681,9 +701,14 @@ def save_model(
 def load_model(path: Path) -> tuple[SmallCNN, np.ndarray, np.ndarray]:
     """Load a model saved with ``save_model``."""
     saved = np.load(path, allow_pickle=False)
+    # The layer sizes are read from the saved weight shapes, so both
+    # the first model and a smaller variant load with the same code.
     model = SmallCNN(
         input_shape=tuple(int(v) for v in saved["input_shape"]),
         num_classes=len(saved["commands"]),
+        conv1_filters=int(saved["conv1_w"].shape[-1]),
+        conv2_filters=int(saved["conv2_w"].shape[-1]),
+        dense_units=int(saved["dense1_w"].shape[1]),
     )
     for name in model.params:
         model.params[name] = saved[name].astype(np.float32)
