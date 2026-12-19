@@ -201,7 +201,7 @@ numpy only so every step stays explainable. The network has 152,966
 parameters. Training uses time shifting and dropout, so the model does
 not memorise exact clip positions.
 
-Result, measured once on the held-out test set at the end:
+Result on the held-out test set:
 
 - **Test accuracy: 90.25 %** (2,204 of 2,442 clips correct)
 - Validation accuracy: 91.90 %
@@ -417,6 +417,9 @@ GitHub Actions runs both on every push and pull request.
   `.wav`; `float` and a real audio input are the next hardware steps
 - The trained model and dataset are not in this repository; train
   first with `python3 -m src.train` before using the demo
+- The test set was used for several comparisons (smaller model, int8,
+  noise). A stricter setup would compare models on the validation set
+  only and use the test set once for the final number.
 - Only six English commands, one second each; other words, longer
   speech and unknown-word rejection are not covered
 
