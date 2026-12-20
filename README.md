@@ -2,19 +2,22 @@
 
 [![Tests](https://github.com/Ayoubchafi7/tinyvoice-keyword-spotting/actions/workflows/tests.yml/badge.svg)](https://github.com/Ayoubchafi7/tinyvoice-keyword-spotting/actions/workflows/tests.yml)
 
-A small keyword-spotting project: recognise six spoken English commands
-from one-second audio clips, with a model small enough for embedded
-hardware. No microphone or board is needed to build and test it — the
-whole pipeline runs on a normal computer first.
+Recognise six spoken commands (`on off up down stop go`) from
+one-second clips, with a model small enough for embedded hardware.
 
-The six commands are:
+**In 30 seconds:** problem — a small device should react to a spoken
+word without a cloud service. Result — **90.25 % test accuracy**
+(2,204 / 2,442 clips); the small int8 model is **37.8 KB** at 86.04 %.
+Start — `python3 -m unittest discover -s tests -v` and `make -C c test`
+(no dataset or trained model needed for the tests).
 
-```text
-on   off   up   down   stop   go
-```
+![Demo output](docs/images/demo_output.png)
 
-These are words a small device could react to, for example switching
-something on or off, moving it up or down, or stopping it.
+**Design decision:** MFCC features instead of raw audio, and numpy/C99
+instead of a large framework. MFCCs describe the sound compactly
+(98 x 13 numbers per clip), and hand-written steps stay explainable
+and portable to a microcontroller. The trade-off is more code and no
+ready-made TensorFlow Lite file; that limit is listed at the end.
 
 ## Results
 
